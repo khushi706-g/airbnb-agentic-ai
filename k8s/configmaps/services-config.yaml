@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: services-config
+  namespace: default
+data:
+  # Service Ports
+  BACKEND_PORT: "3000"
+  FRONTEND_PORT: "80"
+  AI_SERVICE_PORT: "8000"
+  AGENT_URL: "http://ai-service:8000/ai"
+
+  # Node Environment
+  NODE_ENV: "production"
+
+  # CORS / Frontend URL
+  FRONTEND_URL: "http://<YOUR_LOAD_BALANCER_HOSTNAME>"
+  CLIENT_ORIGIN: "http://<YOUR_LOAD_BALANCER_HOSTNAME>,https://<YOUR_DOMAIN>"
+  ALLOW_ALL_CORS: "true"

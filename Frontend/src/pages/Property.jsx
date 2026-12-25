@@ -1,0 +1,269 @@
+import React, { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { fetchProperty } from "../store/propertiesSlice";
+import { createBooking, fetchFavorites, addFavorite } from "../store/bookingsSlice";
+import { api } from "../api";
+import DatePicker from "react-datepicker";
+import "react-datepicker/dist/react-datepicker.css";
+
+// Display a carousel of images with next/prev buttons
+function PropertyCarousel({ photos, height = 320, radius = 8 }) {
+  const list = (Array.isArray(photos) ? photos : [])
+    .map((u) => {
+      try { return decodeURIComponent(u); } catch { return u; }
+    });
+
+  const [idx, setIdx] = React.useState(0);
+
+  if (!list.length) {
+    return (
+      <div
+        className="bg-light d-flex align-items-center justify-content-center"
+        style={{ height, borderRadius: radius }}
+      >
+        <span className="text-muted small">No image</span>
+      </div>
+    );
+  }
+
+  const wrap = (n) => (n + list.length) % list.length;
+
+  return (
+    <div style={{ position: "relative" }}>
+      <div style={{ height, overflow: "hidden", borderRadius: radius }}>
+        <img src={list[idx]} alt="property" className="w-100 h-100" style={{ objectFit: "cover", display: "block" }} onError={(e) => { e.currentTarget.src = "https://placehold.co/800x320?text=No+Image"; }} />
+      </div>
+
+      {list.length > 1 && (
+        <>
+          <button type="button" className="btn btn-light btn-sm" aria-label="Previous image" onClick={() => setIdx((i) => wrap(i - 1))} style={{ position: "absolute", left: 8, top: "50%", transform: "translateY(-50%)", borderRadius: 999 }} >
+            ‹
+          </button>
+          <button type="button" className="btn btn-light btn-sm" aria-label="Next image" onClick={() => setIdx((i) => wrap(i + 1))} style={{ position: "absolute", right: 8, top: "50%", transform: "translateY(-50%)", borderRadius: 999 }} >
+            ›
+          </button>
+          <span className="badge bg-dark" style={{ position: "absolute", right: 8, bottom: 8 }}> {idx + 1}/{list.length}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function Property() {
+  const { id } = useParams();
+  const dispatch = useAppDispatch();
+  const { currentProperty, loading: propertyLoading } = useAppSelector((state) => state.properties);
+  const { createBookingLoading, createBookingError } = useAppSelector((state) => state.bookings);
+  const { user } = useAppSelector((state) => state.auth);
+  
+  const [property, setProperty] = useState({
+    name: "",
+    type: "",
+    amenities: "",
+    pricing: "",
+    bedrooms: "",
+    bathrooms: "",
+    profile_picture: "",
+    first_image_url: "",
+    photos: []
+  });
+  const [guestCount, setGuestCount] = useState(1);
+  const [startDate, setStartDate] = useState(new Date());
+  const [endDate, setEndDate] = useState(new Date());
+  const [excludeDates, setExcludeDates] = useState([]);
+  const maxGuests = Math.max(1, Number(property?.bedrooms || 0) || 1);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0); 
+  function ensureValidEndDate(s, e) {
+    const sMid = new Date(s); sMid.setHours(0, 0, 0, 0);
+    const eMid = new Date(e); eMid.setHours(0, 0, 0, 0);
+    if (eMid <= sMid) {
+      const next = new Date(sMid);
+      next.setDate(next.getDate() + 1);
+      return next;
+    }
+    return e;
+  }
+
+  useEffect(() => {
+    if (id) {
+      dispatch(fetchProperty(id));
+    }
+  }, [dispatch, id]);
+
+  useEffect(() => {
+    if (currentProperty) {
+      setProperty({
+        name: currentProperty.name || "",
+        type: currentProperty.type || "",
+        amenities: currentProperty.amenities || "",
+        pricing: currentProperty.price_per_night || "",
+        bedrooms: currentProperty.bedrooms ?? "",
+        bathrooms: currentProperty.bathrooms ?? "",
+        profile_picture: currentProperty.profile_picture || "",
+        first_image_url: currentProperty.first_image_url || "",
+        photos: Array.isArray(currentProperty.photos) ? currentProperty.photos : []
+      });
+      setGuestCount((prev) => Math.min(Math.max(1, prev || 1), Math.max(1, Number(currentProperty.bedrooms || 0) || 1)));
+    }
+  }, [currentProperty]);
+
+  async function clickFavorite() {
+    if (!user || !id) return;
+    const pid = Number(id);
+    const uid = Number(user.user_id);
+    try {
+      await dispatch(addFavorite({ property_id: pid, user_id: uid }));
+      alert("Added to favorites!");
+      // Refresh favorites list
+      dispatch(fetchFavorites());
+    } catch (e) {
+      console.error("Favorite toggle failed", e);
+      alert("Failed to add to favorites");
+    }
+  }
+
+  async function handleSubmitBooking() {
+    if (startDate >= endDate) {
+      alert("Check-out date must be after check-in date");
+      return;
+    }
+
+    if (!startDate || !endDate) {
+      alert("Please select both check-in and check-out dates");
+      return;
+    }
+
+    if (endDate <= Date.now()) {
+      alert("Booking dates must be in the future");
+      return;
+    }
+
+    if (guestCount < 1) {
+      alert("At least one guest is required");
+      return;
+    }
+
+    try {
+      await dispatch(createBooking({
+        property_id: Number(id),
+        start_date: startDate,
+        end_date: endDate,
+      }));
+      alert("Booking request submitted");
+    } catch (e) {
+      alert(`Booking failed: ${e.message || createBookingError}`);
+    }
+  }
+
+  return (
+    <div className="container py-4">
+      {/* Full-width image */}
+      <div className="mb-4">
+        <div className="w-100 overflow-hidden rounded" style={{ maxHeight: "500px" }}>
+          <PropertyCarousel
+            photos={
+              Array.isArray(property?.photos) && property.photos.length > 0
+                ? property.photos
+                : (property?.first_image_url ? [property.first_image_url] : [])
+            }
+            height={320}
+          />
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-body">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="d-flex align-items-center gap-3">
+              <h3 className="m-0 fw-semibold">{property.name}</h3>
+              <button
+                type="button"
+                onClick={clickFavorite}
+                className={`btn fs-1`}>
+                {'\u2764'}
+              </button>
+            </div>
+            <h3 className="m-0 fw-semibold"><span className="badge text-bg-danger">${property.pricing}/night</span></h3>
+          </div>
+
+          <div className="d-flex align-items-center gap-3 mb-4">
+            <div className="d-inline-flex align-items-center">
+              <span className="me-2 fw-semibold">Bedrooms:{property.bedrooms} </span>
+            </div>
+            <div className="d-inline-flex align-items-center">
+              <span className="me-2 fw-semibold">Bathrooms:{property.bathrooms}</span>
+            </div>
+          </div>
+
+          <div className="mb-3">
+            <span
+              className="border rounded px-2 py-1"
+              style={{ display: "inline-block", width: "auto" }}
+            >
+              amenities: {property.amenities}
+            </span>
+          </div>
+          <div className="card mt-3">
+            <div className="card-body">
+              <h6 className="mb-3">Select your dates</h6>
+              <div className="row g-2">
+                <div className="col-12 col-md-6">
+                  <label className="form-label">Check-in:</label>
+                  <DatePicker
+                    selected={startDate}
+                    onChange={(date) => {
+                      setStartDate(date);
+                      setEndDate(prev => ensureValidEndDate(date, prev));
+                    }}
+                    minDate={today}         
+                    selectsStart
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                </div>
+                <div className="col-12 col-md-6">
+                  <label className="form-label">Check-out:</label>
+                  <DatePicker
+                    selected={endDate}
+                    onChange={(date) => setEndDate(date)}
+                    minDate={startDate ? startDate : today}
+                    selectsEnd
+                    startDate={startDate}
+                    endDate={endDate}
+                  />
+                </div>
+                <div className="col-12 col-md-6">
+                  <label className="form-label">Guests:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxGuests} 
+                    value={guestCount}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      const clamped = Math.min(Math.max(1, isNaN(raw) ? 1 : raw), maxGuests);
+                      setGuestCount(clamped);
+                    }}
+                    className="form-control"
+                  />
+                  <small className="text-muted">Up to {maxGuests} {maxGuests === 1 ? "guest" : "guests"} allowed based on bedrooms.</small>
+                </div>
+                <div className="col-12 col-md-6">
+                  <button className="btn btn-success mt-4"
+                    onClick={handleSubmitBooking}
+                    disabled={!startDate || !endDate || createBookingLoading}
+                    title={!startDate ? "Pick check-in first" : (!endDate ? "Pick check-out" : "Submit")}
+                  > 
+                    {createBookingLoading ? "Submitting..." : "Reserve"}
+                  </button>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
