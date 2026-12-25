@@ -41,7 +41,7 @@ A full-stack, cloud-native Airbnb-style rental platform with an AI-powered trave
 - **Property Management** — owners list, edit, and manage rental properties
 - **Booking System** — traveler search, booking, and reservation management with Kafka event streaming
 - **AI Concierge** — Gemini-powered trip planning with daily itineraries, weather integration, packing checklists, and restaurant recommendations
-- **LangGraph Agent** — multi-node workflow graph (StateGraph) with MemorySaver for session-persistent agent orchestration; tool calls routed via conditional edges
+- **LangGraph Agent** — multi-node workflow graph (StateGraph) where Gemini decides when to call tools (live weather, web search); tool calls are routed via conditional edges
 - **Streaming Chat** — SSE endpoint streams Gemini tokens token-by-token to the browser via LangGraph `astream_events`
 - **Chat History** — persistent AI conversation storage per booking (MySQL)
 - **Image Uploads** — property photos via AWS S3 with presigned URLs
@@ -56,7 +56,7 @@ A full-stack, cloud-native Airbnb-style rental platform with an AI-powered trave
 |---|---|
 | Frontend | React 19, Redux Toolkit, React Router v7, Bootstrap 5, nginx |
 | Backend | Node.js 18, Express 5, Kafka.js, AWS SDK v3 (S3), bcrypt, express-session |
-| AI Service | Python 3.11, FastAPI, LangChain, **LangGraph**, Google Gemini (gemini-2.5-flash), SQLAlchemy |
+| AI Service | Python 3.11, FastAPI, LangChain Core 1.x, **LangGraph 1.x**, langchain-google-genai 4.x, Google Gemini (`gemini-3.5-flash-lite`), Tavily, SQLAlchemy |
 | Databases | MySQL 8.0, MongoDB 7.0, Redpanda/Kafka |
 | Infrastructure | Docker, Kubernetes 1.29, AWS EKS, AWS ECR, AWS EBS, AWS ALB, eksctl |
 
@@ -67,7 +67,8 @@ A full-stack, cloud-native Airbnb-style rental platform with an AI-powered trave
 ### Prerequisites
 
 - Docker Desktop (with Compose v2)
-- API keys: Gemini, Tavily, OpenWeather (for AI features)
+- API keys for the AI features: [Gemini](https://aistudio.google.com/apikey) (required for the AI chat), [Tavily](https://tavily.com) (web search) and [OpenWeather](https://openweathermap.org/api) (weather). All have free tiers.
+- About 8 GB of free RAM. On a smaller machine, run it in GitHub Codespaces (Code → Codespaces → Create codespace) with the same steps.
 
 ### Setup
 
@@ -83,12 +84,13 @@ A full-stack, cloud-native Airbnb-style rental platform with an AI-powered trave
    cp agentic/.env.example agentic/.env
    ```
 
-3. Edit `Backend/.env` and `agentic/.env` with your real credentials.
+3. Add your API keys to `agentic/.env` (`GEMINI_API_KEY`, `TAVILY_API_KEY`, `OPENWEATHER_API_KEY`). `Backend/.env` works as-is for local runs, and `DATABASE_URL` in `agentic/.env` can stay unchanged because `docker-compose.yml` points the AI service to the local MySQL container.
 
-4. Start all services:
+4. Start all services (the first build takes 5–15 minutes):
    ```bash
-   docker compose up -d
+   docker compose up --build -d
    ```
+   Check that all 6 containers are `Up` with `docker compose ps`. If `backend_app` exited because Kafka was not ready yet, run `docker compose restart app`.
 
 5. Open [http://localhost:3000](http://localhost:3000)
 
@@ -132,7 +134,7 @@ A full-stack, cloud-native Airbnb-style rental platform with an AI-powered trave
 
 | Variable | Description |
 |---|---|
-| `DATABASE_URL` | MySQL SQLAlchemy URL (`mysql+mysqlconnector://user:pass@host:3306/db`) |
+| `DATABASE_URL` | MySQL SQLAlchemy URL (`mysql+mysqlconnector://user:pass@host:3306/db`). Overridden by `docker-compose.yml` for local runs. |
 | `GEMINI_API_KEY` | Google Gemini API key |
 | `TAVILY_API_KEY` | Tavily search API key |
 | `OPENWEATHER_API_KEY` | OpenWeather API key |
@@ -275,10 +277,21 @@ AgentState { messages, context }
       reply                                    call_model
 ```
 
-- **MemorySaver** checkpoints state per `thread_id` (booking ID), giving the agent persistent memory across conversation turns
+- **Conversation memory** comes from the full chat history that the frontend sends with every message (and is stored in MySQL per booking). Each request runs on a fresh LangGraph thread, so history is never duplicated.
 - **Conditional edge** (`_should_continue`) routes to `call_tools` when the LLM emits tool calls, enabling multi-step reasoning
 - **Streaming** uses `astream_events(version="v2")` to capture `on_chat_model_stream` events and deliver tokens via SSE
-- **Pre-fetch optimization** injects weather and dining data as `SystemMessage`s before graph execution to reduce tool call round-trips and lower latency
+- **Pre-fetch optimization** detects the city in the user's message (e.g. "weather in San Jose") and fetches weather and dining data before graph execution to reduce tool round-trips. All system messages are merged into one system instruction, because Gemini only accepts a system instruction at the start of the conversation.
+- **No guessed weather**: the system prompt tells the model to use only the fetched forecast or the `get_weather_forecast` tool, never invented numbers.
+- **Gemini 3 tool calling**: Gemini 3 models require a *thought signature* on every tool call. `langchain-google-genai` 4.x sends it automatically, which is why the AI service uses LangChain Core 1.x and LangGraph 1.x.
+
+### Changing the Gemini model
+
+The model name is set in two places. Change both if Google retires the current model:
+
+- `agentic/agent/chat_agent.py` (`_get_llm`, used by the chat agent)
+- `agentic/agent/providers/llm.py` (`MODEL_NAME`, used by the plan generator)
+
+After changing it, run `docker compose restart agent` and check `GET /ai/health`, which reports the model in use.
 
 ---
 
