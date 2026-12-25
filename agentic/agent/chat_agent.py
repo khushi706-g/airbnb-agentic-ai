@@ -18,6 +18,7 @@ context across turns in the same session.
 
 import json
 import os
+import uuid
 import re
 from datetime import datetime
 from typing import Annotated, Any, Dict, List, Optional, Sequence
@@ -127,7 +128,7 @@ def _get_llm() -> Optional[ChatGoogleGenerativeAI]:
 
     try:
         _llm = ChatGoogleGenerativeAI(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             temperature=0.4,
             google_api_key=api_key,
             convert_system_message_to_human=False,
@@ -366,6 +367,15 @@ async def _prefetch_context(
     return conversation
 
 
+def _merge_system_messages(conversation: List[BaseMessage]) -> List[BaseMessage]:
+    """Gemini accepts only one system message at the start, so fold every system message into it."""
+    system_parts = [str(m.content) for m in conversation if isinstance(m, SystemMessage)]
+    others = [m for m in conversation if not isinstance(m, SystemMessage)]
+    if not system_parts:
+        return others
+    return [SystemMessage(content="\n\n".join(system_parts))] + others
+
+
 # ─── Public API ───────────────────────────────────────────────────────────────
 
 async def run_concierge_chat(
@@ -391,8 +401,9 @@ async def run_concierge_chat(
 
     conversation = _build_messages(messages, context)
     conversation = await _prefetch_context(conversation, context, last_user_text)
+    conversation = _merge_system_messages(conversation)
 
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": f"{thread_id}-{uuid.uuid4()}"}}
     state: AgentState = {"messages": conversation, "context": context}
 
     try:
@@ -429,8 +440,9 @@ async def run_concierge_chat_stream(
 
     conversation = _build_messages(messages, context)
     conversation = await _prefetch_context(conversation, context, last_user_text)
+    conversation = _merge_system_messages(conversation)
 
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": f"{thread_id}-{uuid.uuid4()}"}}
     state: AgentState = {"messages": conversation, "context": context}
 
     try:

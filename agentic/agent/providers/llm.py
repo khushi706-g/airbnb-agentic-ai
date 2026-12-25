@@ -14,7 +14,7 @@ except ImportError:  # pragma: no cover - dependency optional at runtime
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 # Use Gemini 2f Flash model for concise, fast responses. Change if you want a different variant.
-MODEL_NAME ="gemini-2.5-flash"
+MODEL_NAME ="gemini-3.5-flash-lite"
 
 _model = None
 _model_error: Optional[Exception] = None
