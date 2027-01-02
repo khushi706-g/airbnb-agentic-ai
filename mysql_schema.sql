@@ -138,7 +138,7 @@ CREATE TABLE `property_images` (
 
 LOCK TABLES `property_images` WRITE;
 /*!40000 ALTER TABLE `property_images` DISABLE KEYS */;
-INSERT INTO `property_images` VALUES (1,1,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2Fafb67ce7-c653-45ff-a6f2-20d634a646f8.png','2025-10-15 20:32:58'),(2,1,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2Fec2e0413-3564-418e-bb18-b1cabb0a1a05.png','2025-10-15 20:32:58'),(3,1,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2F57eaa561-7f9c-4558-8f78-8f621065c769.png','2025-10-15 20:32:58'),(14,2,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2Fd3bf5296-5926-4ccb-af4c-b9dbe33357d5.png','2025-10-15 23:01:23'),(15,2,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2F86423da8-74ff-4e90-9b53-e5785a3d91d6.png','2025-10-15 23:01:23'),(16,2,'https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2Fdf242bef-6e86-41c8-89a7-15e34b0f9488.png','2025-10-15 23:01:23');
+INSERT INTO `property_images` VALUES (1,1,'/images/properties/mission-family-house-1.jpg','2025-10-15 20:32:58'),(2,1,'/images/properties/mission-family-house-2.jpg','2025-10-15 20:32:58'),(3,1,'/images/properties/mission-family-house-3.jpg','2025-10-15 20:32:58'),(14,2,'/images/properties/montmartre-artist-studio-1.jpg','2025-10-15 23:01:23'),(15,2,'/images/properties/montmartre-artist-studio-2.jpg','2025-10-15 23:01:23'),(16,2,'/images/properties/montmartre-artist-studio-3.jpg','2025-10-15 23:01:23');
 /*!40000 ALTER TABLE `property_images` ENABLE KEYS */;
 UNLOCK TABLES;
 

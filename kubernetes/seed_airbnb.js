@@ -98,37 +98,37 @@ dbx.property_images.insertMany([
   {
     _id: 1,
     property_id: 1,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2Fafb67ce7-c653-45ff-a6f2-20d634a646f8.png",
+    url: "/images/properties/mission-family-house-1.jpg",
     created_at: new Date("2025-10-15T20:32:58Z")
   },
   {
     _id: 2,
     property_id: 1,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2Fec2e0413-3564-418e-bb18-b1cabb0a1a05.png",
+    url: "/images/properties/mission-family-house-2.jpg",
     created_at: new Date("2025-10-15T20:32:58Z")
   },
   {
     _id: 3,
     property_id: 1,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F8%2F57eaa561-7f9c-4558-8f78-8f621065c769.png",
+    url: "/images/properties/mission-family-house-3.jpg",
     created_at: new Date("2025-10-15T20:32:58Z")
   },
   {
     _id: 14,
     property_id: 2,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2Fd3bf5296-5926-4ccb-af4c-b9dbe33357d5.png",
+    url: "/images/properties/montmartre-artist-studio-1.jpg",
     created_at: new Date("2025-10-15T23:01:23Z")
   },
   {
     _id: 15,
     property_id: 2,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2F86423da8-74ff-4e90-9b53-e5785a3d91d6.png",
+    url: "/images/properties/montmartre-artist-studio-2.jpg",
     created_at: new Date("2025-10-15T23:01:23Z")
   },
   {
     _id: 16,
     property_id: 2,
-    url: "https://lab1-host-images.s3.us-east-2.amazonaws.com/properties%2F10%2Fdf242bef-6e86-41c8-89a7-15e34b0f9488.png",
+    url: "/images/properties/montmartre-artist-studio-3.jpg",
     created_at: new Date("2025-10-15T23:01:23Z")
   }
 ]);
